@@ -1,37 +1,42 @@
-<div class="p-3">
-  @if (loadService.isLoading()) {
-    <div class="spinner-border text-primary" role="status">
-      <span class="visually-hidden">Loading...</span>
-    </div>
-  }
-  @if (accounts$|async; as state) {
-    @if (state.status == RequestStatus.ERROR) {
-      <div class="text-danger">
-        {{state.errorMessage}}
-      </div>
-    } @else if (state.status == RequestStatus.SUCCESS) {
-      <table class="table">
-        <thead>
-        <tr>
-          <th>ID</th>
-          <th>Balance</th>
-          <th>Date</th>
-          <th>Type</th>
-          <th>Customer</th>
-        </tr>
-        </thead>
-        <tbody>
-          @for (acc of state.accounts; track acc) {
-            <tr>
-              <td>{{acc.id}}</td>
-              <td>{{acc.balance}}</td>
-              <td>{{acc.createdAt}}</td>
-              <td>{{acc.type}}</td>
-              <td>{{acc.customer?.name ?? 'Not available'}}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+<h4>{{ auth.hasRole('ADVISOR') ? 'Tous les comptes' : 'Mes comptes' }}</h4>
+@if (loading()) {
+  <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Chargement...</span></div>
+}
+@if (message()) { <div class="alert alert-success">{{ message() }}</div> }
+@if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+
+<table class="table table-striped">
+  <thead><tr><th>Compte</th><th>Type</th><th>Client</th><th class="text-end">Solde (MAD)</th><th>Créé le</th></tr></thead>
+  <tbody>
+    @for (acc of accounts(); track acc.id) {
+      <tr>
+        <td>{{ acc.id }}</td>
+        <td>{{ acc.type === 'CURRENT-ACCOUNT' ? 'Compte courant' : 'Compte épargne' }}</td>
+        <td>{{ acc.customer?.name ?? 'Non disponible' }}</td>
+        <td class="text-end">{{ acc.balance | number: '1.2-2' }}</td>
+        <td>{{ acc.createdAt | date: 'dd/MM/yyyy' }}</td>
+      </tr>
     }
-  }
-</div>
+  </tbody>
+</table>
+
+@if (accounts().length) {
+  <h5 class="mt-4">Nouvelle opération</h5>
+  <form class="row g-2" (ngSubmit)="addOperation()">
+    <div class="col-auto">
+      <select class="form-select" name="account" aria-label="Compte" [(ngModel)]="accountId">
+        @for (acc of accounts(); track acc.id) { <option [value]="acc.id">{{ acc.id }}</option> }
+      </select>
+    </div>
+    <div class="col-auto">
+      <select class="form-select" name="type" aria-label="Type d'opération" [(ngModel)]="type">
+        <option value="CREDIT">Crédit (versement)</option>
+        <option value="DEBIT">Débit (retrait)</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <input class="form-control" type="number" name="amount" min="0.01" step="0.01" placeholder="Montant" [(ngModel)]="amount" required>
+    </div>
+    <div class="col-auto"><button class="btn btn-primary" [disabled]="!amount">Enregistrer</button></div>
+  </form>
+}
