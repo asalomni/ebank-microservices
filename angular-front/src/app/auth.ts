@@ -1,50 +1,47 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
-import { KEYCLOAK_TOKEN } from './config';
+import Keycloak, { KeycloakTokenParsed } from 'keycloak-js';
+import { KEYCLOAK_URL } from './config';
 
-interface TokenResponse { access_token: string; }
-
+/** OpenID Connect login (authorization code + PKCE). The password is only typed on the Keycloak page. */
 @Injectable({ providedIn: 'root' })
 export class Auth {
-  private readonly token = signal<string | null>(this.read());
-  readonly claims = computed(() => this.decode(this.token()));
-  readonly loggedIn = computed(() => {
-    const c = this.claims();
-    return !!c && c.exp * 1000 > Date.now();
-  });
-  readonly username = computed(() => this.claims()?.preferred_username ?? '');
+  private readonly keycloak = new Keycloak({ url: KEYCLOAK_URL, realm: 'ebank', clientId: 'ebank-angular' });
+  private readonly claims = signal<KeycloakTokenParsed | undefined>(undefined);
+
+  readonly unavailable = signal(false);
+  readonly loggedIn = computed(() => !!this.claims());
+  readonly username = computed<string>(() => this.claims()?.['preferred_username'] ?? '');
   readonly roles = computed<string[]>(() => this.claims()?.realm_access?.roles ?? []);
 
-  constructor(private http: HttpClient) {}
-
-  get accessToken(): string | null { return this.loggedIn() ? this.token() : null; }
   hasRole(role: string): boolean { return this.roles().includes(role); }
 
-  async login(username: string, password: string): Promise<void> {
-    const body = new URLSearchParams({
-      grant_type: 'password', client_id: 'ebank-angular', username, password
-    });
-    const res = await firstValueFrom(this.http.post<TokenResponse>(KEYCLOAK_TOKEN, body.toString(),
-      { headers: new HttpHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }) }));
-    this.token.set(res.access_token);
-    try { sessionStorage.setItem('token', res.access_token); } catch { /* storage unavailable */ }
-  }
-
-  logout(): void {
-    this.token.set(null);
-    try { sessionStorage.removeItem('token'); } catch { /* storage unavailable */ }
-  }
-
-  private read(): string | null {
-    try { return sessionStorage.getItem('token'); } catch { return null; }
-  }
-
-  private decode(token: string | null): any {
-    if (!token) return null;
+  /** Called once at startup: restores the session if the user is already logged in. */
+  async init(): Promise<void> {
     try {
-      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      return JSON.parse(atob(payload));
-    } catch { return null; }
+      await this.keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false });
+      this.claims.set(this.keycloak.tokenParsed);
+    } catch {
+      this.unavailable.set(true);
+    }
+  }
+
+  login(): Promise<void> {
+    return this.keycloak.login({ redirectUri: `${location.origin}/login` });
+  }
+
+  logout(): Promise<void> {
+    return this.keycloak.logout({ redirectUri: `${location.origin}/login` });
+  }
+
+  /** Valid access token, renewed when it is about to expire. */
+  async token(): Promise<string | null> {
+    if (!this.loggedIn()) return null;
+    try {
+      if (await this.keycloak.updateToken(30)) this.claims.set(this.keycloak.tokenParsed);
+      return this.keycloak.token ?? null;
+    } catch {
+      this.claims.set(undefined); // the session has expired
+      return null;
+    }
   }
 }
