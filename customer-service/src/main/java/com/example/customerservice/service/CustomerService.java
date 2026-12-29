@@ -31,6 +31,11 @@ public class CustomerService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found"));
     }
 
+    public Customer findByOwner(String ownerId) {
+        return customerRepository.findByOwnerId(ownerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found"));
+    }
+
     @McpTool(description = "Save a new customer")
     public Customer saveCustomer(@McpToolParam(description = "The customer to save (name, email)") Customer customer) {
         return customerRepository.save(customer);
