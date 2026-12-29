@@ -14,6 +14,7 @@ public class CreditRequest {
     private int months;
     private String status;
     private String reason;
+    private String channel; // ANGULAR or TELEGRAM
     private Instant createdAt;
     private Instant decidedAt;
     @Version private Long version;
