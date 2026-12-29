@@ -13,4 +13,6 @@ public class Customer {
     private Long id;
     private String name;
     private String email;
+    // Keycloak user ID ("sub" in the token). Empty when the customer has no online access.
+    private String ownerId;
 }
