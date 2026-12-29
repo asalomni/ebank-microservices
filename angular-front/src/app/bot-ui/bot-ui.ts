@@ -5,7 +5,7 @@ import {Observable} from 'rxjs';
 import {AsyncPipe} from '@angular/common';
 import {MarkdownComponent} from 'ngx-markdown';
 import {LoadingService} from '../services/loading';
-import {AGENT} from '../config';
+import {API} from '../config';
 
 @Component({
   imports: [
@@ -24,6 +24,6 @@ export class BotUi {
   public loadingService = inject(LoadingService);
 
   protected askAgent() {
-    this.response$ = this.http.get(`${AGENT}/chat`, {params: {query: this.query}, responseType: 'text'});
+    this.response$ = this.http.get(`${API}/chat`, {params: {query: this.query}, responseType: 'text'});
   }
 }
