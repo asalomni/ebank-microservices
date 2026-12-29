@@ -4,6 +4,7 @@ export interface Account {
   createdAt?: string;
   type?: string;
   customerId?: number;
+  ownerId?: string;
   customer?: { id: number; name: string; email: string };
 }
 
