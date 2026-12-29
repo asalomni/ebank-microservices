@@ -25,7 +25,8 @@ public class NotificationController {
         var e = mapper.readValue(json, Event.class);
         if (e.type().equals("CREATED") || repository.existsById(e.eventId())) return;
         repository.save(new Notification(e.eventId(), e.clientId(),
-                "Credit request " + e.reference() + ": " + e.type()));
+                "Votre demande de crédit " + e.reference() + " a été "
+                        + (e.type().equals("ACCEPTED") ? "acceptée." : "refusée.")));
     }
 
     @GetMapping("/notifications")
