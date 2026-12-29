@@ -7,8 +7,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
-import java.util.List;
-
 @SpringBootApplication
 public class CustomerServiceApplication {
 
@@ -18,13 +16,13 @@ public class CustomerServiceApplication {
     }
     @Bean
     CommandLineRunner commandLineRunner(CustomerService customerService){
+        // Same IDs as in keycloak/ebank-realm.json
         return args -> {
-            List<String> names = List.of("Mohamed","Imane","yassine");
-            names.forEach(name->{
-                customerService.saveCustomer(Customer.builder().name(name).email(name+"@gmail.com")
-                        .build());
-            });
-
+            customerService.saveCustomer(Customer.builder().name("Mohamed").email("client1@example.com")
+                    .ownerId("11111111-1111-1111-1111-111111111111").build());
+            customerService.saveCustomer(Customer.builder().name("Imane").email("client2@example.com")
+                    .ownerId("22222222-2222-2222-2222-222222222222").build());
+            customerService.saveCustomer(Customer.builder().name("Yassine").email("yassine@example.com").build());
         };
     }
 
