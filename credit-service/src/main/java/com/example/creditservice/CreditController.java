@@ -1,5 +1,7 @@
 package com.example.creditservice;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,6 +17,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/credits")
 public class CreditController {
+    private static final Logger log = LoggerFactory.getLogger(CreditController.class);
+
     record NewCredit(BigDecimal amount, int months) {}
     record Decision(boolean accepted, String reason) {}
     record Event(String eventId, String type, String reference, String clientId) {}
@@ -33,11 +37,11 @@ public class CreditController {
     @PostMapping
     @PreAuthorize("hasRole('CLIENT')")
     public CreditRequest create(@RequestBody NewCredit body, @AuthenticationPrincipal Jwt jwt) {
-        return submit(jwt.getSubject(), body);
+        return submit(jwt.getSubject(), body, "ANGULAR");
     }
 
     // Shared by the Angular API and the MCP tool: same validation for both channels
-    CreditRequest submit(String clientId, NewCredit body) {
+    CreditRequest submit(String clientId, NewCredit body, String channel) {
         if (body.amount() == null || body.amount().signum() <= 0 || body.months() <= 0)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid amount or duration");
         var credit = new CreditRequest();
@@ -45,6 +49,7 @@ public class CreditController {
         credit.setClientId(clientId);
         credit.setAmount(body.amount());
         credit.setMonths(body.months());
+        credit.setChannel(channel);
         credit.setStatus("PENDING");
         credit.setCreatedAt(Instant.now());
         return publish(repository.save(credit), "CREATED");
@@ -108,7 +113,15 @@ public class CreditController {
 
     private CreditRequest publish(CreditRequest c, String type) {
         var event = new Event(UUID.randomUUID().toString(), type, c.getReference(), c.getClientId());
-        kafka.send("credit-events", c.getReference(), mapper.writeValueAsString(event));
+        // The request is already saved: a Kafka failure must not be shown to the client as a refusal
+        try {
+            kafka.send("credit-events", c.getReference(), mapper.writeValueAsString(event))
+                    .whenComplete((ok, error) -> {
+                        if (error != null) log.error("Event not sent for {}", c.getReference(), error);
+                    });
+        } catch (RuntimeException e) {
+            log.error("Event not sent for {}", c.getReference(), e);
+        }
         return c;
     }
 }
