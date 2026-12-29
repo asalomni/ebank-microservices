@@ -21,13 +21,18 @@
     {
       "clientId": "ebank-angular",
       "publicClient": true,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:4200/*"
       ],
       "webOrigins": [
         "http://localhost:4200"
-      ]
+      ],
+      "standardFlowEnabled": true,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      }
     },
     {
       "clientId": "ebank-bot",
