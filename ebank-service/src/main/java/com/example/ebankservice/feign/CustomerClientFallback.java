@@ -5,10 +5,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CustomerClientFallback implements CustomerRestClient {
-    public static final String UNAVAILABLE = "Not available";
+    public static final String UNAVAILABLE = "Non disponible";
 
     @Override
-    public Customer getCustomerById(Long id) {
-        return new Customer(id, UNAVAILABLE, UNAVAILABLE);
+    public Customer getCustomerById(Long id, String authorization) {
+        return new Customer(id, UNAVAILABLE, UNAVAILABLE, null);
     }
 }
