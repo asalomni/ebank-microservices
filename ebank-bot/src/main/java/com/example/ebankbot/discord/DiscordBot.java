@@ -27,7 +27,7 @@ public class DiscordBot {
         if (event.getAuthor().isBot()) return;
         String userId = event.getAuthor().getId();
         String response = !allowedUserIds.contains(userId)
-                ? "Not authorized. Your ID: " + userId
+                ? "Non autorisé. Votre identifiant : " + userId
                 : ebankAIAgent.chat("discord-" + userId, new Prompt(event.getMessage().getContentRaw()));
         event.getChannel().sendMessage(response.substring(0, Math.min(response.length(), 2000))).queue();
     }
