@@ -1,0 +1,24 @@
+<nav class="navbar navbar-expand navbar-dark bg-dark px-3">
+  <span class="navbar-brand">E-Bank</span>
+  @if (auth.loggedIn()) {
+    <ul class="navbar-nav me-auto">
+      <li class="nav-item"><a class="nav-link" routerLink="/accounts" routerLinkActive="active">Comptes</a></li>
+      @if (auth.hasRole('CLIENT')) {
+        <li class="nav-item"><a class="nav-link" routerLink="/credits" routerLinkActive="active">Mes crédits</a></li>
+      }
+      @if (auth.hasRole('ADVISOR')) {
+        <li class="nav-item"><a class="nav-link" routerLink="/advisor" routerLinkActive="active">Demandes de crédit</a></li>
+        <li class="nav-item"><a class="nav-link" routerLink="/analytics" routerLinkActive="active">Statistiques</a></li>
+      }
+      <li class="nav-item"><a class="nav-link" routerLink="/statements" routerLinkActive="active">Relevés</a></li>
+      @if (auth.hasRole('ADVISOR')) {
+        <li class="nav-item"><a class="nav-link" routerLink="/ebank-bot" routerLinkActive="active">Assistant</a></li>
+      }
+    </ul>
+    <span class="navbar-text me-3">{{ auth.username() }}</span>
+    <button class="btn btn-outline-light btn-sm" (click)="logout()">Déconnexion</button>
+  }
+</nav>
+<main class="container py-4">
+  <router-outlet></router-outlet>
+</main>
