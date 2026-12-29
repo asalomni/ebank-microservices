@@ -1,139 +1,81 @@
-# 🏦 Ebank MS App
+# E-Bank : architecture micro-services agentique
 
-Application bancaire basée sur une **architecture microservices** (Spring Boot / Spring Cloud) avec un **front Angular** et un **agent IA** (Spring AI + MCP) capable de répondre en langage naturel à des questions sur les clients et les comptes bancaires, via le web, Discord ou Telegram.
+Projet de groupe : plateforme bancaire en Spring Boot, Spring Cloud, Kafka, Spring Batch, Keycloak, MCP et Angular.
+Schémas : [docs/architecture.md](docs/architecture.md). Règles communes : [docs/contracts.md](docs/contracts.md).
 
-## 📸 Aperçu
+| Membre | Partie |
+|---|---|
+| À compléter | 1. Sécurité, gateway, interface Angular |
+| À compléter | 2. Crédits, chatbot, notifications |
+| À compléter | 3. Opérations bancaires et analyse Kafka |
+| À compléter | 4. Relevés mensuels |
 
-| Liste des comptes (Angular) | Réponse de l'agent IA (`/chat`) |
-|:--:|:--:|
-| ![Accounts](docs/screenshots/accounts.jpg) | ![EbankBOT](docs/screenshots/ebank-bot.png) |
-
-| Eureka Dashboard | Swagger UI (ebank-service) |
-|:--:|:--:|
-| ![Eureka](docs/screenshots/eureka.jpg) | ![Swagger](docs/screenshots/swagger.jpg) |
-
-## 🧩 Architecture
-
-![Architecture Ebank MS App](docs/architecture.png)
+## Services
 
 | Module | Port | Rôle |
 |---|---|---|
-| `discovery-service` | 8761 | Serveur Eureka (service discovery) |
-| `gateway-service` | 8080 | Spring Cloud Gateway (CORS ouvert, routage via Eureka) |
-| `customer-service` | 8056 | CRUD clients (JPA + H2), expose ses méthodes comme **outils MCP** |
-| `ebank-service` | 8057 | CRUD comptes bancaires (JPA + H2), appelle `customer-service` via **OpenFeign**, expose des **outils MCP** |
-| `ebank-bot` | 9002 | Agent IA (`ChatClient` + mémoire de conversation + outils MCP), endpoint `/chat`, bots Discord et Telegram |
-| `angular-front` | 4200 | Interface web : liste des comptes et chat avec l'agent |
+| `config-service` | 8888 | Configuration centralisée |
+| `discovery-service` | 8761 | Eureka |
+| `gateway-service` | 8080 | Point d'entrée, vérification du JWT |
+| `customer-service` | 8056 | Clients, outils MCP |
+| `ebank-service` | 8057 | Comptes, opérations, événements Kafka, outils MCP |
+| `credit-service` | 8068 | Demandes de crédit, outils MCP |
+| `notification-service` | 8069 | Notifications (extension choisie) |
+| `data-analytics-service` | 8070 | Statistiques temps réel (Kafka Streams) |
+| `releves-service` | 8071 | Relevés mensuels (Spring Batch) |
+| `ebank-bot` | 9002 | Agent IA et bot Telegram |
+| `angular-front` | 4200 | Interface web |
+| Keycloak / Kafka | 8180 / 9092 | Docker |
 
-## 🛠️ Stack technique
+## Lancement
 
-- **Back-end** : Java 21, Spring Boot 4.2, Spring Cloud 2026.0 (Eureka, Gateway, OpenFeign, Resilience4j), Spring Data JPA, H2, Lombok, springdoc-openapi
-- **IA** : Spring AI 2.0 (OpenAI `gpt-4o-mini`), Model Context Protocol (MCP) client/serveur en *streamable HTTP*
-- **Front-end** : Angular 22, Bootstrap 5, ngx-markdown (+ KaTeX) pour le rendu des réponses de l'agent
-- **Bots** : Discord, Telegram
+Prérequis : JDK 21, Node.js, Docker Desktop, une clé API OpenAI pour `ebank-bot`.
 
-## ✅ Prérequis
+```powershell
+$env:OPENAI_API_KEY="..."
+# Facultatif, pour Telegram :
+$env:TELEGRAM_ENABLED="true"; $env:TELEGRAM_TOKEN="..."; $env:TELEGRAM_USERNAME="NomDuBot"
 
-- JDK 21
-- Node.js + npm
-- Une clé API OpenAI (pour `ebank-bot`)
-- (Optionnel) un token Discord et/ou Telegram
+powershell -ExecutionPolicy Bypass -File .\start-all.ps1
 
-## 🚀 Démarrage
-
-Lancer les services dans cet ordre (chacun dans son terminal) :
-
-```bash
-# 1. Service discovery
-cd discovery-service && ./mvnw spring-boot:run
-
-# 2. Services métier
-cd customer-service && ./mvnw spring-boot:run
-cd ebank-service    && ./mvnw spring-boot:run
-
-# 3. Gateway
-cd gateway-service  && ./mvnw spring-boot:run
-
-# 4. Agent IA (variables d'environnement requises, voir ci-dessous)
-cd ebank-bot        && ./mvnw spring-boot:run
-
-# 5. Front Angular
-cd angular-front && npm install && npm start
+cd angular-front
+npm install
+npm start
 ```
 
-### Variables d'environnement de `ebank-bot`
+Ouvrir http://localhost:4200. Ne jamais écrire une clé ou un token dans un fichier du dépôt.
 
-| Variable | Description |
-|---|---|
-| `OPENAI_API_KEY` | Clé API OpenAI |
-| `CUSTOMER_MCP_URL` | URL du serveur MCP de `customer-service` (défaut : `http://localhost:8056/mcp`) |
-| `EBANK_MCP_URL` | URL du serveur MCP de `ebank-service` (défaut : `http://localhost:8057/mcp`) |
-| `DISCORD_TOKEN` | Token du bot Discord |
-| `TELEGRAM_TOKEN` | Token du bot Telegram |
+Arrêter Docker avec `docker compose stop`. Pour repartir de zéro : `docker compose down`, puis supprimer tous les dossiers `data`. Il faut faire les deux ensemble, sinon les statistiques Kafka ne correspondent plus aux comptes.
 
-```bash
-export OPENAI_API_KEY=sk-...
-export CUSTOMER_MCP_URL=http://localhost:8056/mcp
-export EBANK_MCP_URL=http://localhost:8057/mcp
-export DISCORD_TOKEN=...
-export TELEGRAM_TOKEN=...
+## Comptes de démonstration
+
+Mot de passe : `1234`. Ces comptes et les secrets de `keycloak/ebank-realm.json` sont fictifs et réservés à une utilisation locale.
+
+| Utilisateur | Rôle | Comptes bancaires |
+|---|---|---|
+| `client1` | CLIENT | ACC-001, ACC-002 |
+| `client2` | CLIENT | ACC-003, ACC-004 |
+| `advisor` | ADVISOR | Tous (lecture et opérations) |
+
+## Scénarios à tester
+
+1. `client1` dépose un crédit dans Angular, confirme et reçoit une référence.
+2. `client1` lie Telegram (`/link CODE`), dépose avec `/credit` puis `OUI`, et reçoit une autre référence.
+3. Recommencer `/credit`, puis `/cancel` avant `OUI` : aucune demande n'apparaît.
+4. `advisor` retrouve les deux demandes et traite celle de Telegram avec un motif.
+5. Le tableau de bord, le statut côté client et la notification sont mis à jour.
+6. `client2` appelle `GET /CREDIT-SERVICE/credits/{référence de client1}` : réponse 403.
+7. `client1` appelle `GET /CREDIT-SERVICE/credits/stats` : réponse 403.
+8. Une nouvelle opération sur un compte actualise la page Statistiques sans recharger.
+9. `advisor` génère les relevés du mois précédent ; `client1` vérifie les montants et télécharge le PDF.
+10. `advisor` relance le même mois : le nombre de relevés ne change pas.
+
+Pour les scénarios 6 et 7, copier le jeton depuis l'onglet Réseau du navigateur (en-tête `Authorization`), puis :
+
+```powershell
+curl.exe -i -H "Authorization: Bearer JETON" http://localhost:8080/CREDIT-SERVICE/credits/stats
 ```
 
-## 🔗 URLs utiles
+## Crédits
 
-| URL | Description |
-|---|---|
-| http://localhost:4200 | Application Angular (`/accounts`, `/ebank-bot`) |
-| http://localhost:8761 | Dashboard Eureka |
-| http://localhost:8080/EBANK-SERVICE/accounts | Comptes via la gateway |
-| http://localhost:8080/EBANK-BOT/chat?query=Bonjour | Chat avec l'agent via la gateway |
-| http://localhost:8056/customers | API clients |
-| http://localhost:8057/accounts | API comptes |
-| http://localhost:8056/h2-console · http://localhost:8057/h2-console | Consoles H2 |
-| http://localhost:8056/swagger-ui.html · http://localhost:8057/swagger-ui.html | Swagger UI |
-
-## 📡 API REST
-
-**customer-service**
-
-| Méthode | Route | Description |
-|---|---|---|
-| GET | `/customers` | Liste des clients |
-| GET | `/customers/{id}` | Client par id |
-| POST | `/customers` | Créer un client |
-
-**ebank-service**
-
-| Méthode | Route | Description |
-|---|---|---|
-| GET | `/accounts` | Liste des comptes |
-| GET | `/accounts/{id}` | Compte par id (avec les infos du client) |
-| POST | `/accounts` | Créer un compte |
-
-**ebank-bot**
-
-| Méthode | Route | Description |
-|---|---|---|
-| GET | `/chat?query=...` | Pose une question à l'agent IA |
-
-## 🤖 Agent IA
-
-`EbankAIAgent` utilise un `ChatClient` Spring AI avec :
-
-- un prompt système limitant les réponses au contexte clients / comptes bancaires,
-- une mémoire de conversation (`MessageChatMemoryAdvisor`),
-- les outils MCP exposés par `customer-service` et `ebank-service` (`@McpTool` : lister, consulter et créer des clients et des comptes).
-
-Le même agent est accessible depuis l'interface web (`/ebank-bot`), Discord et Telegram.
-
-## 🗂️ Données de démonstration
-
-Au démarrage, `customer-service` crée 3 clients (Ahmed, Ali, Mohammed) et `ebank-service` génère 5 comptes par client (`CURRENT-ACCOUNT` ou `SAVING-ACCOUNT`, solde aléatoire). Les bases H2 sont en mémoire : les données sont réinitialisées à chaque redémarrage.
-
-## 👤 Auteur
-
-**Anwar El Ouardini** — [@anwarelouardini](https://github.com/anwarelouardini)
-
-## 🙏 Crédits
-
-Les modules `ebank-bot` et `angular-front`, les captures d'écran et ce README sont issus du dépôt d'origine [anwarelouardini/ebank-ms-app](https://github.com/anwarelouardini/ebank-ms-app) et ont été adaptés (packages `com.example`, ports 8056 / 8057 / 8080, Spring Boot 4.2 / Spring Cloud 2026.0).
+Projet basé sur [anwarelouardini/ebank-ms-app](https://github.com/anwarelouardini/ebank-ms-app) (Anwar El Ouardini), adapté et étendu par le groupe.
