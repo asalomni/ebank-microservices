@@ -1,14 +1,11 @@
 package com.example.ebankbot.credit;
 
+import com.example.ebankbot.security.BotToken;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.JsonNode;
 
 import java.net.http.HttpRequest;
 import java.util.Map;
@@ -16,21 +13,17 @@ import java.util.Map;
 /** Calls credit-service directly. These tools take a chatId, so they are never given to the LLM. */
 @Component
 public class CreditMcpClient {
-    private final RestClient http = RestClient.create();
+    private final BotToken token;
+    private final String url;
 
-    @Value("${BOT_CLIENT_SECRET:local-demo-secret}")
-    private String clientSecret;
+    public CreditMcpClient(BotToken token, @Value("${credit.mcp-url}") String url) {
+        this.token = token;
+        this.url = url;
+    }
 
     public String call(String tool, Map<String, Object> args) {
-        var form = new LinkedMultiValueMap<String, String>();
-        form.add("grant_type", "client_credentials");
-        form.add("client_id", "ebank-bot");
-        form.add("client_secret", clientSecret);
-        String access = http.post().uri("http://localhost:8180/realms/ebank/protocol/openid-connect/token")
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
-                .retrieve().body(JsonNode.class).path("access_token").asString();
-        var transport = HttpClientStreamableHttpTransport.builder("http://localhost:8068").endpoint("/mcp")
-                .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + access))
+        var transport = HttpClientStreamableHttpTransport.builder(url).endpoint("/mcp")
+                .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + token.get()))
                 .build();
         try (var client = McpClient.sync(transport).build()) {
             client.initialize();
